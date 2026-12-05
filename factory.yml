@@ -1,0 +1,31 @@
+# Factory file for stage 1: tests, then an independent review.
+# What each key means: https://github.com/openfactoryfloor/factory/blob/main/spec/factory-file.md
+# How to fill it in:   https://github.com/openfactoryfloor/factory/blob/main/docs/SETUP.md
+
+spec: factory/0.1
+factory: openfactoryfloor       # a name for the group of repositories run this way; the organisation's name will do
+building: openfactoryfloor/setup-proof
+branch: main
+
+intake:
+  # The checks that must pass before a change can merge. Use the exact names GitHub shows on a pull request.
+  # The gate does not enforce this list yet: make the same names required in your branch settings (SETUP.md, step 8).
+  - station: testing
+    uses: checks
+    require: [pytest]
+
+  # The independent review. A change that touches only these paths needs no review.
+  # Start narrow. Every path you add here is a path nobody has to look at.
+  - station: qa
+    uses: independent-review
+    standard: docs/REVIEW_STANDARD.md
+    skip_when_only: ["**/*.md"]
+    # Prose that is reviewed all the same, because it steers the work: the file your agents read before they start.
+    never_skip: ["**/AGENTS.md"]
+
+# What needs extra care, and why. The `why` is shown to the reviewer, so write it for them:
+# say what goes wrong for a real person if this code is wrong.
+risk:
+  - area: workflows
+    why: the workflows run the tests and the review gate; a mistake here can let an untested or unreviewed change merge
+    paths: [.github/workflows/**]
