@@ -11,3 +11,5 @@ def subtract(a, b):
 
 def multiply(a, b):
     return a * b
+
+# multiply was added in the setup proof.
