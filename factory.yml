@@ -29,3 +29,22 @@ risk:
   - area: workflows
     why: the workflows run the tests and the review gate; a mistake here can let an untested or unreviewed change merge
     paths: [.github/workflows/**]
+
+lines:
+  - id: app
+    feeds: [tinycalc/**]
+    workflow: release.yml
+    watch: release-watch.yml
+    stations:
+      - gate:
+          unattended: false
+          hold_when:
+            - risk: high
+            - changed_release_path: true
+            - open_action: release-failed
+            - open_action: watch-failed
+          release_path: [scripts/live_check.sh, scripts/undo_release.sh]
+          not_in_release: [.github/workflows/tests.yml]
+
+people:
+  action_needed: [edd-dawson]

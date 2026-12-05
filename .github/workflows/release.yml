@@ -1,0 +1,80 @@
+name: release
+
+# Starter release workflow for Open Factory Floor's release half (docs/SETUP_RELEASE.md).
+# Copy to `.github/workflows/release.yml`. Replace every CHANGE, and 6322587daa7de380860ac2d12ef29653df8ca826 (the same full 40-character commit id
+# of the Open Factory Floor version you chose, everywhere it appears; never a tag or a branch name).
+#
+# The factory decides and records. It does not release anything: the `staging` and `production` jobs are YOURS.
+#
+#   one live environment   delete the `staging` job and the line `needs: staging` under `gate`
+#   a test copy as well     keep `staging`, and make it fail when the test copy is not well
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      release:
+        description: 'Type "release" to release by hand'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  # THE FACTORY'S. Asks whether what has been merged since the last release may go out without a person.
+  gate:
+    permissions:
+      contents: read
+      issues: write
+      actions: read
+    uses: openfactoryfloor/factory/.github/workflows/release-gate.yml@6322587daa7de380860ac2d12ef29653df8ca826
+    with:
+      factory_ref: 6322587daa7de380860ac2d12ef29653df8ca826
+      line: app          # the `id` of the line in factory.yml
+      typed: ${{ inputs.release }}
+
+  # YOURS. The release itself. It runs only when the gate has said go; keep the `if:` exactly as it is.
+  # Add whatever this job needs to reach your host (more `permissions`, an `environment`): that is part of writing
+  # it. End it by confirming that the release ARRIVED (the live system is now this commit). Do NOT end it by asking
+  # whether the live system is well: if this job goes red, the run is not a release, nothing watches it, and nothing
+  # is undone. Judging "well" is the watch's job.
+  production:
+    needs: gate
+    if: needs.gate.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: release-app
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - run: |
+          echo "Pretend release of tinycalc for the setup-guide proof: nothing real is deployed."
+      # Open Factory Floor, for the two steps below. Its own folder, so a folder of yours called `factory` cannot stand in.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+        if: always()
+        with:
+          repository: openfactoryfloor/factory
+          ref: 6322587daa7de380860ac2d12ef29653df8ca826
+          path: .factory
+          persist-credentials: false
+      - name: Install the factory's one dependency, by hash
+        if: always()
+        run: |
+          python3 -m pip install --require-hashes --only-binary :all: -r .factory/requirements.txt
+      - name: Close the waiting issue, if there is one
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PYTHONPATH: .factory
+        run: python3 -m factory.release released --line app
+      - name: Say that it did not finish
+        if: failure() || cancelled()
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PYTHONPATH: .factory
+        run: python3 -m factory.release failed --line app
